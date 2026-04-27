@@ -5,6 +5,8 @@ import Physics2D.CircleCollider;
 import Physics2D.VelocityHandler;
 import Player.Player;
 import Rendering.ImageHandler;
+import Shader.LightEmitters.PointLight;
+import Shader.LightManager;
 import Spell.Spell;
 import Spell.Projectile;
 import Spell.SpellAnimationManager;
@@ -16,12 +18,15 @@ public class FireballSpell extends Spell {
     public static float FIREBALL_SPELL_DAMAGE = 100;
     public static float FIREBALL_SPELL_SPLASH_DAMAGE = 50;
     public static float FIREBALL_SPELL_SPEED = 1200;
-    public static float FIREBALL_SPELL_MAX_TRAVEL_DISTANCE = 1000;
-    public static float FIREBALL_SPELL_SPLASHDAMAGE_RADIUS = 20;
+    public static float FIREBALL_SPELL_MAX_TRAVEL_DISTANCE = 600;
+    public static float FIREBALL_SPELL_SPLASHDAMAGE_RADIUS = 30;
 
     public transient List<Projectile> LivingProjectiles;
 
     private transient SpellAnimationManager spellAnimationManager;
+
+    private PointLight FIREBALL_SPELL_POINTLIGHT;
+    private static final float FIREBALL_LIGHT_RANGE = 100;
 
     public FireballSpell(int IconTextureID, float SpellIconWidth, float SpellIconHeight, int CastTextureID, float SpellCastWidth, float SpellCastHeight, String RegistryName, float SpellCooldownInSeconds) {
         super(IconTextureID, SpellIconWidth, SpellIconHeight, CastTextureID, SpellCastWidth, SpellCastHeight, RegistryName, SpellCooldownInSeconds);
@@ -31,6 +36,7 @@ public class FireballSpell extends Spell {
     private void init() {
         spellAnimationManager = new SpellAnimationManager();
         LivingProjectiles = new ArrayList<>();
+        FIREBALL_SPELL_POINTLIGHT = new PointLight(0, 0, 0, 0, 0, 0);
     }
 
     @Override
@@ -50,6 +56,14 @@ public class FireballSpell extends Spell {
             Projectile ThisProjectile = LivingProjectiles.get(i);
             VelocityHandler.calculatePosition(ThisProjectile, deltaTime);
 
+            FIREBALL_SPELL_POINTLIGHT.PosX = ThisProjectile.PosX;
+            FIREBALL_SPELL_POINTLIGHT.PosY = ThisProjectile.PosY;
+            FIREBALL_SPELL_POINTLIGHT.Red = 1f;
+            FIREBALL_SPELL_POINTLIGHT.Green = 0.5f;
+            FIREBALL_SPELL_POINTLIGHT.Blue = 0.5f;
+            FIREBALL_SPELL_POINTLIGHT.Range = FIREBALL_LIGHT_RANGE;
+
+
             boolean removed = false;
 
             for (Enemy CurrentEnemy1 : Enemy.Enemies) {
@@ -57,12 +71,13 @@ public class FireballSpell extends Spell {
                     CurrentEnemy1.damageObject(FIREBALL_SPELL_DAMAGE);
                     System.out.println("Enemy Hit");
                     for (Enemy CurrentEnemy2 : Enemy.Enemies) {
-                        if (CurrentEnemy2.PosX <= ThisProjectile.PosX + FIREBALL_SPELL_SPLASHDAMAGE_RADIUS && CurrentEnemy1.PosX + CurrentEnemy1.ObjLength >= ThisProjectile.PosX + FIREBALL_SPELL_SPLASHDAMAGE_RADIUS && CurrentEnemy1.PosY <= ThisProjectile.PosY + FIREBALL_SPELL_SPLASHDAMAGE_RADIUS && CurrentEnemy1.PosY + CurrentEnemy1.ObjHeight >= ThisProjectile.PosY + FIREBALL_SPELL_SPLASHDAMAGE_RADIUS) {
+                        if (CurrentEnemy2.PosX <= ThisProjectile.PosX + FIREBALL_SPELL_SPLASHDAMAGE_RADIUS && CurrentEnemy2.PosX + CurrentEnemy2.ObjLength >= ThisProjectile.PosX - FIREBALL_SPELL_SPLASHDAMAGE_RADIUS && CurrentEnemy2.PosY <= ThisProjectile.PosY + FIREBALL_SPELL_SPLASHDAMAGE_RADIUS && CurrentEnemy2.PosY + CurrentEnemy2.ObjHeight >= ThisProjectile.PosY - FIREBALL_SPELL_SPLASHDAMAGE_RADIUS) {
                             CurrentEnemy2.damageObject(FIREBALL_SPELL_SPLASH_DAMAGE);
                             System.out.println("Enemy Splash Damage Hit");
                         }
                     }
                     LivingProjectiles.remove(i);
+                    LightManager.removeLight(FIREBALL_SPELL_POINTLIGHT);
                     removed = true;
                     break;
                 }
@@ -70,8 +85,11 @@ public class FireballSpell extends Spell {
             if (!removed) {
                 if (Math.sqrt((ThisProjectile.PosX - ThisProjectile.StartPosX) * (ThisProjectile.PosX - ThisProjectile.StartPosX) + (ThisProjectile.PosY - ThisProjectile.StartPosY) * (ThisProjectile.PosY - ThisProjectile.StartPosY)) >= FIREBALL_SPELL_MAX_TRAVEL_DISTANCE) {
                     LivingProjectiles.remove(i);
+                    LightManager.removeLight(FIREBALL_SPELL_POINTLIGHT);
                 } else {
                     spellAnimationManager.currentAnimation.renderAnimation(ThisProjectile.PosX - ThisProjectile.ObjLength / 2, ThisProjectile.PosY - ThisProjectile.ObjHeight / 2, ThisProjectile.ObjLength, ThisProjectile.ObjHeight, false, renderer);
+                    LightManager.removeLight(FIREBALL_SPELL_POINTLIGHT);
+                    LightManager.addLight(FIREBALL_SPELL_POINTLIGHT);
                 }
             }
         }
